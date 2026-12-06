@@ -1,0 +1,53 @@
+name: Publish release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v5.3.6-b105"
+        required: true
+      name:
+        description: "Release title"
+        required: true
+      notes:
+        description: "Release notes (one line)"
+        required: true
+      apk_url:
+        description: "URL of the signed APK to publish"
+        required: true
+      version_code:
+        description: "versionCode written into version.json"
+        required: true
+      version_name:
+        description: "versionName written into version.json"
+        required: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release with the APK and version.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          NAME: ${{ inputs.name }}
+          NOTES: ${{ inputs.notes }}
+          APK_URL: ${{ inputs.apk_url }}
+          VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          case "$VC" in ''|*[!0-9]*) echo "versionCode must be a number"; exit 1;; esac
+          APK="YouSaKinG-$VN.apk"
+          curl -fsSL -o "$APK" "$APK_URL"
+          S=$(sha256sum "$APK" | cut -d' ' -f1)
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/$APK"
+          python3 - "$VC" "$VN" "$URL" "$S" "$NOTES" <<'PY' > version.json
+          import json, sys
+          vc, vn, url, sha, notes = sys.argv[1:6]
+          print(json.dumps({"versionCode": int(vc), "versionName": vn, "url": url,
+                            "sha256": sha, "notes": [notes]}, ensure_ascii=False, indent=1))
+          PY
+          cat version.json
+          gh release create "$TAG" "$APK" version.json --title "$NAME" --notes "$NOTES" --latest
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets
