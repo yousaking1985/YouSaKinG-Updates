@@ -29,6 +29,7 @@ jobs:
       - name: Create the release with the APK and version.json
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
           NAME: ${{ inputs.name }}
           NOTES: ${{ inputs.notes }}
@@ -37,6 +38,7 @@ jobs:
           VN: ${{ inputs.version_name }}
         run: |
           set -euo pipefail
+          echo "tag=$TAG vc=$VC vn=$VN"
           case "$VC" in ''|*[!0-9]*) echo "versionCode must be a number"; exit 1;; esac
           APK="YouSaKinG-$VN.apk"
           curl -fsSL -o "$APK" "$APK_URL"
