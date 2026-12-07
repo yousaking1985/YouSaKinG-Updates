@@ -1,0 +1,48 @@
+name: Send push
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "versionName shown in the notification"
+        required: true
+        default: "5.3.7"
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send the update notification to the yk-updates topic
+        env:
+          SA: ${{ secrets.FCM_SA_JSON }}
+          VN: ${{ inputs.version_name }}
+        run: |
+          if [ -z "${SA:-}" ]; then echo "FCM_SA_JSON not set: cannot push"; exit 1; fi
+          pip install --quiet google-auth
+          printf '%s' "$SA" | base64 -d > "$RUNNER_TEMP/fcm-sa.json"
+          python3 - "$RUNNER_TEMP/fcm-sa.json" "$VN" <<'PY'
+          import json, sys, urllib.request
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          sa_path, vn = sys.argv[1], sys.argv[2]
+          creds = service_account.Credentials.from_service_account_file(
+              sa_path, scopes=['https://www.googleapis.com/auth/firebase.messaging'])
+          creds.refresh(Request())
+          body = {'message': {
+              'topic': 'yk-updates',
+              'notification': {
+                  'title': 'تحديث جديد متاح: الإصدار ' + vn,
+                  'body': 'اضغط لفتح البرنامج وتنزيل التحديث'},
+              'android': {'priority': 'high', 'notification': {
+                  'channel_id': 'yk_update',
+                  'title_loc_key': 'yk_upd_title',
+                  'title_loc_args': [vn],
+                  'body_loc_key': 'yk_upd_body'}},
+              'data': {'versionName': vn}}}
+          req = urllib.request.Request(
+              'https://fcm.googleapis.com/v1/projects/yousaking-updates/messages:send',
+              data=json.dumps(body).encode(),
+              headers={'Authorization': 'Bearer ' + creds.token,
+                       'Content-Type': 'application/json'})
+          r = urllib.request.urlopen(req, timeout=30)
+          print('fcm:', r.status, r.read().decode()[:200])
+          PY
+          rm -f "$RUNNER_TEMP/fcm-sa.json"
