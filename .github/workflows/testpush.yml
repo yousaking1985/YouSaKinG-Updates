@@ -1,0 +1,37 @@
+name: Test push
+on:
+  workflow_dispatch:
+jobs:
+  testpush:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send one test notification to the yk-updates topic
+        env:
+          SA: ${{ secrets.FCM_SA_JSON }}
+        run: |
+          if [ -z "${SA:-}" ]; then echo "FCM_SA_JSON not set: cannot send"; exit 1; fi
+          pip install --quiet google-auth
+          printf '%s' "$SA" | base64 -d > "$RUNNER_TEMP/fcm-sa.json"
+          python3 - "$RUNNER_TEMP/fcm-sa.json" <<'PY'
+          import json, sys, urllib.request
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          creds = service_account.Credentials.from_service_account_file(
+              sys.argv[1], scopes=['https://www.googleapis.com/auth/firebase.messaging'])
+          creds.refresh(Request())
+          body = {'message': {
+              'topic': 'yk-updates',
+              'notification': {
+                  'title': 'تجربة إشعارات YouSaKinG',
+                  'body': 'لو شفت الرسالة دي يبقى الإشعار شغال ✅  |  YouSaKinG notification test - if you can see this, push is working ✅'},
+              'android': {'priority': 'high', 'notification': {'channel_id': 'yk_update'}},
+              'data': {'versionName': 'test', 'test': '1'}}}
+          req = urllib.request.Request(
+              'https://fcm.googleapis.com/v1/projects/yousaking-updates/messages:send',
+              data=json.dumps(body).encode(),
+              headers={'Authorization': 'Bearer ' + creds.token,
+                       'Content-Type': 'application/json'})
+          r = urllib.request.urlopen(req, timeout=30)
+          print('fcm:', r.status, r.read().decode()[:300])
+          PY
+          rm -f "$RUNNER_TEMP/fcm-sa.json"
