@@ -74,11 +74,12 @@ jobs:
               'topic': 'yk-updates',
               'notification': {
                   'title': 'تحديث جديد متاح: الإصدار ' + vn,
-                  'body': 'اضغط لفتح البرنامج وتنزيل التحديث',
+                  'body': 'اضغط لفتح البرنامج وتنزيل التحديث'},
+              'android': {'priority': 'high', 'notification': {
+                  'channel_id': 'yk_update',
                   'title_loc_key': 'yk_upd_title',
                   'title_loc_args': [vn],
-                  'body_loc_key': 'yk_upd_body'},
-              'android': {'priority': 'high', 'notification': {'channel_id': 'yk_update'}},
+                  'body_loc_key': 'yk_upd_body'}},
               'data': {'versionName': vn}}}
           req = urllib.request.Request(
               'https://fcm.googleapis.com/v1/projects/yousaking-updates/messages:send',
