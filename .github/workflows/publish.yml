@@ -71,8 +71,12 @@ jobs:
           creds.refresh(Request())
           body = {'message': {
               'topic': 'yk-updates',
-              'notification': {'title': 'تحديث جديد متاح: الإصدار ' + vn,
-                               'body': 'اضغط لفتح البرنامج وتنزيل التحديث'},
+              'notification': {
+                  'title': 'تحديث جديد متاح: الإصدار ' + vn,
+                  'body': 'اضغط لفتح البرنامج وتنزيل التحديث',
+                  'title_loc_key': 'yk_upd_title',
+                  'title_loc_args': [vn],
+                  'body_loc_key': 'yk_upd_body'},
               'android': {'priority': 'high', 'notification': {'channel_id': 'yk_update'}},
               'data': {'versionName': vn}}}
           req = urllib.request.Request(
