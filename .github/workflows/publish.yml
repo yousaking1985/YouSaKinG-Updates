@@ -51,7 +51,8 @@ jobs:
                             "sha256": sha, "notes": [notes]}, ensure_ascii=False, indent=1))
           PY
           cat version.json
-          gh release create "$TAG" "$APK" version.json --title "$NAME" --notes "$NOTES" --latest
+          cp "$APK" YouSaKinG.apk
+          gh release create "$TAG" "$APK" YouSaKinG.apk version.json --title "$NAME" --notes "$NOTES" --latest
           gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets
       - name: Push notification to the yk-updates topic
         env:
