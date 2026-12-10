@@ -1,0 +1,55 @@
+name: add-assets
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag"
+        required: true
+        default: "v5.4.2-b111"
+      vn:
+        description: "versionName"
+        required: true
+        default: "5.4.2"
+      vc:
+        description: "versionCode"
+        required: true
+        default: "111"
+      src_asset:
+        description: "existing asset to copy as YouSaKinG.apk"
+        required: true
+        default: "YouSaKinG-5.4.2.apk"
+      notes:
+        description: "one line of release notes"
+        required: true
+        default: "Bug fixes and improvements"
+jobs:
+  add:
+    if: github.actor == 'yousaking1985'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Copy the APK as YouSaKinG.apk and write version.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          VN: ${{ inputs.vn }}
+          VC: ${{ inputs.vc }}
+          SRC: ${{ inputs.src_asset }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -o YouSaKinG.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/$SRC"
+          S=$(sha256sum YouSaKinG.apk | cut -d' ' -f1)
+          echo "downloaded $SRC sha256=$S size=$(stat -c%s YouSaKinG.apk)"
+          python3 - "$VC" "$VN" "$TAG" "$S" "$NOTES" <<'PY' > version.json
+          import json, sys
+          vc, vn, tag, sha, notes = sys.argv[1:6]
+          url = "https://github.com/yousaking1985/YouSaKinG-Updates/releases/download/%s/YouSaKinG-%s.apk" % (tag, vn)
+          print(json.dumps({"versionCode": int(vc), "versionName": vn, "url": url,
+                            "sha256": sha, "notes": [notes]}, ensure_ascii=False, indent=1))
+          PY
+          cat version.json
+          gh release upload "$TAG" YouSaKinG.apk version.json --clobber
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets --jq '.tagName, (.assets[] | .name + " " + (.size|tostring))'
