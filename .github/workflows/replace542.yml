@@ -1,0 +1,58 @@
+name: replace-542-apk
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag to replace inside"
+        required: true
+        default: "v5.4.2-b111"
+      vn:
+        description: "versionName"
+        required: true
+        default: "5.4.2"
+      vc:
+        description: "versionCode"
+        required: true
+        default: "111"
+      src_url:
+        description: "full download URL of the new APK"
+        required: true
+        default: "https://github.com/yousaking1985/YouSaKinG-Test-Builds/releases/download/tmp-5.4.2-code111-47/YouSaKinG-5.4.2.apk"
+      notes:
+        description: "one line of release notes"
+        required: true
+        default: "Bug fixes and improvements"
+jobs:
+  rep:
+    if: github.actor == 'yousaking1985'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Replace the three assets with the new APK (no push)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          VN: ${{ inputs.vn }}
+          VC: ${{ inputs.vc }}
+          SRC: ${{ inputs.src_url }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -o new.apk "$SRC"
+          S=$(sha256sum new.apk | cut -d' ' -f1)
+          Z=$(stat -c%s new.apk)
+          echo "new apk sha256=$S size=$Z"
+          cp new.apk "YouSaKinG-$VN.apk"
+          cp new.apk YouSaKinG.apk
+          python3 - "$VC" "$VN" "$TAG" "$S" "$NOTES" <<'PY' > version.json
+          import json, sys
+          vc, vn, tag, sha, notes = sys.argv[1:6]
+          url = "https://github.com/yousaking1985/YouSaKinG-Updates/releases/download/%s/YouSaKinG-%s.apk" % (tag, vn)
+          print(json.dumps({"versionCode": int(vc), "versionName": vn, "url": url,
+                            "sha256": sha, "notes": [notes]}, ensure_ascii=False, indent=1))
+          PY
+          cat version.json
+          gh release upload "$TAG" "YouSaKinG-$VN.apk" YouSaKinG.apk version.json --clobber
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets --jq '.tagName, (.assets[] | .name + " " + (.size|tostring))'
