@@ -1,0 +1,31 @@
+name: attach-asset
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release tag"
+        required: true
+        default: "v5.4.2-b111"
+      url:
+        description: "apk url"
+        required: true
+      asset:
+        description: "asset file name"
+        required: true
+        default: "YouSaKinG-5.4.2.apk"
+jobs:
+  attach:
+    if: github.actor == 'yousaking1985'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: download and attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sL -o "/tmp/${{ inputs.asset }}" "${{ inputs.url }}"
+          ls -l "/tmp/${{ inputs.asset }}"
+          sha256sum "/tmp/${{ inputs.asset }}"
+          gh release upload "${{ inputs.tag }}" "/tmp/${{ inputs.asset }}" --repo yousaking1985/YouSaKinG-Updates --clobber
+          gh release view "${{ inputs.tag }}" --repo yousaking1985/YouSaKinG-Updates --json assets --jq '.assets[] | .name + " " + (.size|tostring)'
