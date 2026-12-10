@@ -20,12 +20,16 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: download and attach
+      - name: clean stray assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl -sL -o "/tmp/${{ inputs.asset }}" "${{ inputs.url }}"
-          ls -l "/tmp/${{ inputs.asset }}"
-          sha256sum "/tmp/${{ inputs.asset }}"
-          gh release upload "${{ inputs.tag }}" "/tmp/${{ inputs.asset }}" --repo yousaking1985/YouSaKinG-Updates --clobber
-          gh release view "${{ inputs.tag }}" --repo yousaking1985/YouSaKinG-Updates --json assets --jq '.assets[] | .name + " " + (.size|tostring)'
+          RID=$(gh api "/repos/yousaking1985/YouSaKinG-Updates/releases/tags/${{ inputs.tag }}" --jq '.id')
+          for pair in $(gh api "/repos/yousaking1985/YouSaKinG-Updates/releases/$RID/assets" --jq '.assets[] | "\(.id):\(.name)"'); do
+            id=${pair%%:*}; nm=${pair#*:}
+            if [ "$nm" != "${{ inputs.asset }}" ]; then
+              echo "deleting stray asset $nm ($id)"
+              gh api -X DELETE "/repos/yousaking1985/YouSaKinG-Updates/releases/assets/$id"
+            fi
+          done
+          gh api "/repos/yousaking1985/YouSaKinG-Updates/releases/$RID/assets" --jq '.assets[] | .name + " " + (.size|tostring)'
