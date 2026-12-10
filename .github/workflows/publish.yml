@@ -26,6 +26,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Preflight - refuse to publish when the push cannot be sent
+        env:
+          SA: ${{ secrets.FCM_SA_JSON }}
+        run: |
+          test -n "${SA:-}" || { echo "FCM_SA_JSON is not set: refusing to publish without the update notification"; exit 1; }
+          echo "FCM_SA_JSON is present: the push can be sent after publishing"
       - name: Create the release with the APK and version.json
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,4 +96,3 @@ jobs:
           print('fcm:', r.status, r.read().decode()[:200])
           PY
           rm -f "$RUNNER_TEMP/fcm-sa.json"
-
